@@ -64,7 +64,7 @@ label{display:flex;flex-direction:column;font-size:13px;color:var(--mut);gap:2px
 .al input{width:44px;min-height:36px;font-size:16px;text-align:right;border:1px solid transparent;border-radius:6px;background:transparent;padding:2px 4px;color:var(--mut)}
 .al input:hover,.al input:focus{border-color:var(--line)}
 .ex{grid-column:2/-1;display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:15px}
-.ex .cnt{font:700 22px Archivo,system-ui,sans-serif;min-width:40px;text-align:center;font-variant-numeric:tabular-nums}
+.ex .cnt{font:700 22px Archivo,system-ui,sans-serif;width:72px;min-height:44px;text-align:center;font-variant-numeric:tabular-nums;border:1.5px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);padding:4px}
 .ex button{width:44px;border:1.5px solid var(--line);font-size:22px;font-weight:600;line-height:1}
 .del{font-size:13px;color:var(--mut);text-decoration:underline;padding:0 6px;min-height:32px}
 .del.arm{color:var(--hot);font-weight:600}
@@ -220,7 +220,7 @@ function rowHTML(p,i){
 <input class="lb" id="l-${p.id}" type="text" value="${esc(p.label)}" aria-label="Nome da parte" autocomplete="off">
 <button class="${tc}" type="button" id="t-${p.id}" data-a="edit" aria-label="Tempo de ${esc(p.label)}, toque para corrigir">${fmt(ms)}</button>
 <span class="al"><input id="a-${p.id}" type="number" min="0" max="120" step="1" inputmode="numeric" value="${esc(p.alvo)}" aria-label="Tempo previsto em minutos">min${canDel?`<button class="del" type="button" data-a="del">remover</button>`:''}</span>
-${p.joias?`<div class="ex">Comentários <button type="button" data-a="c-" aria-label="Menos um comentário">−</button><span class="cnt" id="cnt">${esc(M.coments)}</span><button type="button" data-a="c+" aria-label="Mais um comentário">+</button></div>`:''}
+${p.joias?`<div class="ex">Comentários <button type="button" data-a="c-" aria-label="Menos um comentário">−</button><input class="cnt" id="cnt" type="number" min="0" max="999" step="1" inputmode="numeric" value="${esc(+M.coments||0)}" aria-label="Quantidade de comentários"><button type="button" data-a="c+" aria-label="Mais um comentário">+</button></div>`:''}
 </div>`;
 }
 function render(){
@@ -456,9 +456,10 @@ $('list').addEventListener('click',e=>{
 });
 $('list').addEventListener('focusin',e=>{const row=e.target.closest('.row');if(row&&+row.dataset.i!==cur&&e.target.classList.contains('lb'))setCur(+row.dataset.i)});
 $('list').addEventListener('change',e=>{const row=e.target.closest('.row');if(!row)return;const p=M.parts[+row.dataset.i];
+  if(e.target.id==='cnt'){const v=Math.max(0,Math.min(999,Math.round(+e.target.value)||0));if(v!==(+M.coments||0))mutate(()=>{M.coments=v});else e.target.value=v;return}
   if(e.target.classList.contains('lb')){const v=e.target.value.trim();if(v&&v!==p.label)mutate(()=>{p.label=v});else e.target.value=p.label}
   if(e.target.id==='a-'+p.id){const v=Math.max(0,Math.min(120,Math.round(+e.target.value)||0));mutate(()=>{p.alvo=v})}});
-$('list').addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.matches('.lb,.al input'))e.target.blur()});
+$('list').addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.matches('.lb,.al input,#cnt'))e.target.blur()});
 $('cg').addEventListener('change',e=>mutate(()=>{M.cong=e.target.value.trim()}));
 $('dt').addEventListener('change',e=>mutate(()=>{M.date=e.target.value||today()}));
 $('ini').addEventListener('change',e=>mutate(()=>{M.inicio=e.target.value}));
