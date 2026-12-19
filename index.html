@@ -5,6 +5,13 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Cronômetro da reunião</title>
 <meta name="claude:search" content="Cronômetro para marcar o tempo de cada parte da reunião de meio de semana Vida e Ministério. Cole o programa da semana para montar as partes e os tempos previstos. Inicie e pare cada parte, marque os conselhos, conte os comentários e registre o horário de término; os tempos ficam salvos num histórico de reuniões. Painel grande com o tempo da parte atual e lista de partes por seção, botões para zerar uma parte ou a reunião inteira, e relatório para gerar em PDF, copiar ou baixar como planilha.">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#2a6b77">
+<link rel="icon" href="icon-192.png" type="image/png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Cronômetro">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@600;700;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
@@ -77,6 +84,8 @@ label{display:flex;flex-direction:column;font-size:13px;color:var(--mut);gap:2px
 .btn.pri{background:var(--ink);color:var(--bg);border-color:var(--ink)}
 .btn:disabled{opacity:.4;cursor:default}
 .btn.arm{border-color:var(--hot);color:var(--hot)}
+.inst{display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;margin:0 0 14px;padding:12px 14px;border-radius:10px;background:var(--soft);font-size:15px}
+.inst span{flex:1 1 220px}
 .prog{margin-top:10px;border:1px solid var(--line);border-radius:10px;padding:0 14px}
 .prog textarea{width:100%;font:15px/1.45 Inter,system-ui,sans-serif;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);resize:vertical}
 .prog .acts{margin-top:8px}
@@ -105,6 +114,10 @@ h2{font:700 24px/1.1 Archivo,system-ui,sans-serif;margin:36px 0 4px}
 <body>
 <header class="wrap">
   <h1>Cronômetro da reunião</h1>
+  <div class="inst" id="inst" hidden>
+    <span id="insttx">Instale o cronômetro como aplicativo: ele abre na própria janela e funciona sem internet.</span>
+    <button class="btn pri" id="instb" type="button">Instalar app</button>
+  </div>
   <div class="fields">
     <label for="cg">Congregação<input id="cg" type="text" autocomplete="off"></label>
     <label for="dt">Data<input id="dt" type="date"></label>
@@ -483,6 +496,20 @@ $('hist').addEventListener('click',e=>{const b=e.target.closest('[data-h]');if(!
 addEventListener('keydown',e=>{if(e.target.closest&&e.target.closest('input,textarea,select'))return;
   if(e.key===' '){if(e.target.tagName==='BUTTON')return;e.preventDefault();toggleMain()}
   if((e.key==='n'||e.key==='N')&&!e.ctrlKey&&!e.metaKey){e.preventDefault();nextMain()}});
+
+/* ---------- instalar como aplicativo ---------- */
+if(!window.claude&&location.protocol==='https:'){
+  const standalone=matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
+  if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+  let ev=null;
+  addEventListener('beforeinstallprompt',e=>{e.preventDefault();ev=e;if(!standalone)$('inst').hidden=false});
+  $('instb').addEventListener('click',async()=>{if(!ev)return;ev.prompt();try{const r=await ev.userChoice;if(r.outcome==='accepted')$('inst').hidden=true}catch(x){}ev=null});
+  addEventListener('appinstalled',()=>{$('inst').hidden=true;status('App instalado. Agora você pode abrir pelo ícone.')});
+  if(!standalone&&/iphone|ipad|ipod/i.test(navigator.userAgent)){
+    $('insttx').textContent='Para instalar no iPhone: toque em Compartilhar (quadrado com seta) e depois em Adicionar à Tela de Início.';
+    $('instb').hidden=true;$('inst').hidden=false;
+  }
+}
 
 /* ---------- boot ---------- */
 function start(d){
