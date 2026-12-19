@@ -76,7 +76,7 @@ label{display:flex;flex-direction:column;font-size:13px;color:var(--mut);gap:2px
 .del{font-size:13px;color:var(--mut);text-decoration:underline;padding:0 6px;min-height:32px}
 .del.arm{color:var(--hot);font-weight:600}
 
-.foot{margin-top:24px;border:1px solid var(--line);border-radius:12px;padding:14px;display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px;align-items:end}
+.foot{margin-top:24px;border:1px solid var(--line);border-radius:12px;padding:14px;display:flex}
 .tot{font-size:13px;color:var(--mut)}
 .tot b{display:block;font:700 26px/1.1 Archivo,system-ui,sans-serif;color:var(--ink);font-variant-numeric:tabular-nums}
 .acts{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px}
@@ -151,10 +151,7 @@ h2{font:700 24px/1.1 Archivo,system-ui,sans-serif;margin:36px 0 4px}
   <div id="list"></div>
 
   <div class="foot">
-    <label for="ini">Início<input id="ini" type="time"></label>
     <label for="fim">Término da reunião<input id="fim" type="time"></label>
-    <div class="tot">Soma das partes<b id="tot">00:00</b></div>
-    <div class="tot">Do início ao término<b id="dur">—</b></div>
   </div>
   <p class="end" id="end" hidden></p>
   <div class="acts">
@@ -238,7 +235,7 @@ ${p.joias?`<div class="ex">Comentários <button type="button" data-a="c-" aria-l
 </div>`;
 }
 function render(){
-  $('cg').value=M.cong||'';$('dt').value=M.date||'';$('ini').value=M.inicio||'';$('fim').value=M.termino||'';
+  $('cg').value=M.cong||'';$('dt').value=M.date||'';$('fim').value=M.termino||'';
   let h='',sec='';
   M.parts.forEach((p,i)=>{
     if(p.sec!==sec){if(sec)h+='</div>';sec=p.sec;
@@ -266,7 +263,7 @@ function renderHero(){
   $('gol').textContent=run?'Parar':(anyRun?'Iniciar esta':(ms?'Continuar':'Iniciar'));
   $('nx').textContent=anyRun?'Parar e iniciar próxima':'Pular parte';
 }
-function renderTotals(){
+function renderTotals(){return;
   $('tot').textContent=fmt(M.parts.reduce((a,p)=>a+el(p),0));
   const m=a=>{const x=/^(\d\d):(\d\d)/.exec(a||'');return x?+x[1]*60+ +x[2]:null};
   const a=m(M.inicio),b=m(M.termino);$('dur').textContent=a!=null&&b!=null&&b>=a?Math.floor((b-a)/60)+'h'+pad((b-a)%60):'—';
@@ -476,7 +473,6 @@ $('list').addEventListener('change',e=>{const row=e.target.closest('.row');if(!r
 $('list').addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.matches('.lb,.al input,#cnt'))e.target.blur()});
 $('cg').addEventListener('change',e=>mutate(()=>{M.cong=e.target.value.trim()}));
 $('dt').addEventListener('change',e=>mutate(()=>{M.date=e.target.value||today()}));
-$('ini').addEventListener('change',e=>mutate(()=>{M.inicio=e.target.value}));
 $('fim').addEventListener('change',e=>mutate(()=>{M.termino=e.target.value}));
 $('un').addEventListener('click',()=>{const s=undo.pop();if(!s)return;const o=JSON.parse(s);M=o.M;cur=o.cur;M.upd=Date.now();persist();render();status('Desfeito.')});
 $('nv').addEventListener('click',e=>{const go=()=>{undo.push(JSON.stringify({M,cur}));const r=running();if(r>=0)stopAt(r);if(M.upd)save();M=template(M.cong);cur=0;try{localStorage.setItem(KEY,JSON.stringify(M))}catch(x){}render();status('Nova reunião pronta. Ela é salva quando você iniciar a primeira parte.')};
