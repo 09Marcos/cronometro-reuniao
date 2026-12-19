@@ -354,9 +354,9 @@ async function makePDF(){
   /* resumo */
   y+=4;need(28);fc([244,244,246]);d.roundedRect(X,y,CW,22,2.5,2.5,'F');
   const a=x=>{const m=/^(\d\d):(\d\d)/.exec(x||'');return m?+m[1]*60+ +m[2]:null},ia=a(M.inicio),ta=a(M.termino);
-  const cells=[['INÍCIO',M.inicio||'—'],['TÉRMINO DA REUNIÃO',M.termino||'—'],['DURAÇÃO',ia!=null&&ta!=null&&ta>=ia?Math.floor((ta-ia)/60)+'h'+pad((ta-ia)%60):'—'],['SOMA DAS PARTES',fmt(total)]];
+  const cells=[['TÉRMINO DA REUNIÃO',M.termino||'—']];
   const cwid=CW/cells.length;
-  cells.forEach(([k,v],i)=>{const cx=X+6+i*cwid;F('bold',7.5);tc(GR);d.text(k,cx,y+8);F('bold',15);tc(i===1?C.V:INK);d.text(v,cx,y+16)});
+  cells.forEach(([k,v],i)=>{const cx=X+6+i*cwid;F('bold',7.5);tc(GR);d.text(k,cx,y+8);F('bold',15);tc(C.V);d.text(v,cx,y+16)});
   return d.output('blob');
 }
 $('pdf').addEventListener('click',async()=>{
