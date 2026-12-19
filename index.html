@@ -336,10 +336,10 @@ async function makePDF(){
     if(!first){d.setLineWidth(.2);dc(LN);d.line(X,y-5.8,R,y-5.8)}first=false;
     const n=numOf(p.label)??cnt+1;cnt=Math.max(cnt,n);
     fc(c);d.circle(X+3.3,y-1.3,3.3,'F');F('bold',9);d.setTextColor(255,255,255);d.text(String(n),X+3.3,y-.1,{align:'center'});
-    F('bold',11);tc(INK);const lab=fit(strip(p.label),CW-78);d.text(lab,X+9.5,y);
+    F('bold',11);tc(INK);const ls=d.splitTextToSize(strip(p.label),CW-78).slice(0,2);if(ls.length===2&&d.splitTextToSize(strip(p.label),CW-78).length>2)ls[1]=fit(ls[1]+' …',CW-78);const lab=ls[0];d.text(ls,X+9.5,y);
     if(p.joias){const lw=d.getTextWidth(lab);const ct=(+M.coments||0)+((+M.coments||0)===1?' comentário':' comentários');F('bold',8.5);const cw=d.getTextWidth(ct)+5;
       const cx=X+9.5+lw+3;if(cx+cw<R-50){dc(c);d.setLineWidth(.35);d.roundedRect(cx,y-4,cw,5.6,2.6,2.6,'S');tc(c);d.text(ct,cx+2.5,y-.1)}}
-    timeCol(p,c,true);y+=9.5};
+    timeCol(p,c,true);y+=9.5+(ls.length-1)*4.8};
   const sub=(p,c)=>{need(8);y-=2.5;F('normal',10);tc(GR);d.text(p.label,X+9.5,y);timeCol(p,c,false);y+=8};
 
   const parts=M.parts;let sec='';
@@ -533,7 +533,13 @@ if(!window.claude&&location.protocol==='https:'){
   if(standalone)mark();
   const hide=()=>{$('inst').hidden=true};
   const show=()=>{if(!installed)$('inst').hidden=false};
-  if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+  if('serviceWorker' in navigator){
+    navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(r=>r.update()).catch(()=>{});
+    // Quando chega uma versão nova do app, recarrega (só se nenhuma parte estiver rodando)
+    let had=!!navigator.serviceWorker.controller,done=false;
+    navigator.serviceWorker.addEventListener('controllerchange',()=>{if(!had){had=true;return}if(done)return;done=true;
+      if(running()<0)location.reload();else status('Há uma versão nova do app. Ela entra quando você abrir de novo.')});
+  }
   // Chrome no Android informa se o app deste site já está instalado
   if(!installed&&navigator.getInstalledRelatedApps)navigator.getInstalledRelatedApps().then(a=>{if(a&&a.length){installed=true;mark();hide()}}).catch(()=>{});
   let ev=null;
