@@ -1,0 +1,36 @@
+name: Atualizar programa da apostila
+
+on:
+  schedule:
+    # Toda segunda e quinta, 08:00 no horário de Brasília (11:00 UTC)
+    - cron: "0 11 * * 1,4"
+  workflow_dispatch: {}
+
+permissions:
+  contents: write
+
+concurrency:
+  group: apostila
+  cancel-in-progress: false
+
+jobs:
+  atualizar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Ler a apostila das próximas semanas
+        run: python scripts/atualizar_programa.py
+      - name: Salvar se mudou
+        run: |
+          if git diff --quiet -- programa.json && git ls-files --error-unmatch programa.json >/dev/null 2>&1; then
+            echo "Sem novidades."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add programa.json
+          git commit -m "Programa da apostila atualizado"
+          git push

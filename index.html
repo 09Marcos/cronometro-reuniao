@@ -86,6 +86,9 @@ label{display:flex;flex-direction:column;font-size:13px;color:var(--mut);gap:2px
 .btn.arm{border-color:var(--hot);color:var(--hot)}
 .inst{display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;margin:0 0 14px;padding:12px 14px;border-radius:10px;background:var(--soft);font-size:15px}
 .inst span{flex:1 1 220px}
+.pinfo{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;margin-top:12px;font-size:15px}
+.pinfo span{flex:1 1 220px}
+.pinfo b{font-weight:600}
 .prog{margin-top:10px;border:1px solid var(--line);border-radius:10px;padding:0 14px}
 .prog textarea{width:100%;font:15px/1.45 Inter,system-ui,sans-serif;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);resize:vertical}
 .prog .acts{margin-top:8px}
@@ -123,6 +126,7 @@ h2{font:700 24px/1.1 Archivo,system-ui,sans-serif;margin:36px 0 4px}
     <label for="cg">Congregação<input id="cg" type="text" autocomplete="off"></label>
     <label for="dt">Data<input id="dt" type="date"></label>
   </div>
+  <div class="pinfo" id="pinfo" hidden><span id="pintx"></span><button class="btn" id="pre" type="button">Carregar de novo</button></div>
   <details class="prog" id="prog">
     <summary>Carregar o programa da semana (apostila)</summary>
     <p class="hint">Copie a semana inteira da apostila Vida e Ministério, no site ou no app, e cole aqui. O app monta as partes e os tempos previstos.</p>
@@ -434,11 +438,36 @@ $('pgo').addEventListener('click',e=>{
   const r=parseProgram($('pg').value);
   const cnt=s=>r.items.filter(x=>x.sec===s).length;
   if(r.items.length<4||!cnt('M')){$('pgs').textContent='Não reconheci as partes. Copie a semana inteira, com os títulos das seções (Tesouros, Faça seu melhor no ministério, Nossa vida cristã) e as partes numeradas com o tempo, como "(10 min)".';return}
-  const apply=()=>{mutate(()=>{M.parts=buildFromProgram(r);M.coments=0;M.inicio='';M.termino='';cur=0});
+  const apply=()=>{mutate(()=>{M.parts=buildFromProgram(r);M.semana='manual';M.coments=0;M.inicio='';M.termino='';cur=0});
     $('pg').value='';$('prog').open=false;
     status('Partes da semana montadas: '+r.items.length+' partes da apostila. Confira os tempos previstos na lista.');$('pgs').textContent=''};
   if(M.parts.some(p=>p.ms||p.t0))confirm2(e.target,'Já há tempos marcados. Toque de novo para substituir',apply);else apply();
 });
+
+/* ---------- semana automática (programa.json gerado toda semana no GitHub) ---------- */
+let PROG=null;
+async function loadProg(){
+  if(window.claude)return;
+  try{const r=await fetch('programa.json',{cache:'no-cache'});if(r.ok)PROG=await r.json()}catch(x){}
+  autoWeek();
+}
+const weekFor=d=>(PROG&&Array.isArray(PROG.semanas)?PROG.semanas:[]).find(s=>s&&s.inicio<=d&&d<=s.fim);
+function applyWeek(s){M.parts=buildFromProgram(s);M.semana=s.semana;cur=0;try{localStorage.setItem(KEY,JSON.stringify(M))}catch(x){}}
+function progInfo(){
+  if(!PROG){$('pinfo').hidden=true;return}
+  const s=weekFor(M.date);$('pinfo').hidden=false;
+  if(!s){$('pintx').textContent='A apostila desta data ainda não está disponível. Se precisar, cole o programa abaixo.';$('pre').hidden=true;return}
+  $('pre').hidden=false;
+  $('pintx').textContent='Apostila: '+(s.titulo||'')+(s.leitura?' · '+s.leitura:'')+(M.semana===s.semana?'':' (partes não carregadas)');
+}
+function autoWeek(){
+  const s=weekFor(M.date);
+  if(s&&!M.semana&&!M.parts.some(p=>p.ms||p.t0)){applyWeek(s);render();status('Partes de '+String(s.titulo||'').toLowerCase()+' carregadas da apostila.')}
+  progInfo();
+}
+$('pre').addEventListener('click',e=>{const s=weekFor(M.date);if(!s)return;
+  const go=()=>{mutate(()=>{applyWeek(s);M.coments=0;M.termino='';M.inicio=''});progInfo();status('Partes da apostila carregadas de novo.')};
+  if(M.parts.some(p=>p.ms||p.t0))confirm2(e.target,'Já há tempos marcados. Tocar de novo?',go);else go()});
 
 $('go').addEventListener('click',toggleMain);
 $('rz').addEventListener('click',e=>{const p=M.parts[cur];if(!p||(!p.ms&&!p.t0)){status('Esta parte já está em 00:00.');return}
@@ -472,10 +501,10 @@ $('list').addEventListener('change',e=>{const row=e.target.closest('.row');if(!r
   if(e.target.id==='a-'+p.id){const v=Math.max(0,Math.min(120,Math.round(+e.target.value)||0));mutate(()=>{p.alvo=v})}});
 $('list').addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.matches('.lb,.al input,#cnt'))e.target.blur()});
 $('cg').addEventListener('change',e=>mutate(()=>{M.cong=e.target.value.trim()}));
-$('dt').addEventListener('change',e=>mutate(()=>{M.date=e.target.value||today()}));
+$('dt').addEventListener('change',e=>{mutate(()=>{M.date=e.target.value||today();if(!M.parts.some(p=>p.ms||p.t0))delete M.semana});autoWeek()});
 $('fim').addEventListener('change',e=>mutate(()=>{M.termino=e.target.value}));
 $('un').addEventListener('click',()=>{const s=undo.pop();if(!s)return;const o=JSON.parse(s);M=o.M;cur=o.cur;M.upd=Date.now();persist();render();status('Desfeito.')});
-$('nv').addEventListener('click',e=>{const go=()=>{undo.push(JSON.stringify({M,cur}));const r=running();if(r>=0)stopAt(r);if(M.upd)save();M=template(M.cong);cur=0;try{localStorage.setItem(KEY,JSON.stringify(M))}catch(x){}render();status('Nova reunião pronta. Ela é salva quando você iniciar a primeira parte.')};
+$('nv').addEventListener('click',e=>{const go=()=>{undo.push(JSON.stringify({M,cur}));const r=running();if(r>=0)stopAt(r);if(M.upd)save();M=template(M.cong);cur=0;try{localStorage.setItem(KEY,JSON.stringify(M))}catch(x){}render();status('Nova reunião pronta. Ela é salva quando você iniciar a primeira parte.');autoWeek()};
   if(running()>=0)confirm2(e.target,'Há uma parte rodando. Tocar de novo?',go);else go()});
 $('cp').addEventListener('click',async()=>{const t=report();try{await navigator.clipboard.writeText(t);status('Relatório copiado.')}catch(x){$('rep').open=true;status('Não consegui copiar direto; selecione o texto do relatório abaixo.')}});
 const local=!window.claude;
@@ -487,7 +516,7 @@ async function saveFile(name,data){
 $('dl').addEventListener('click',async()=>{try{if(await saveFile('reuniao-'+(M.date||today())+'.csv',csv()))status('Planilha enviada para download.')}catch(x){status(x&&x.code==='declined'?'Download cancelado.':'O download não foi concluído.')}});
 if(local)$('dl').hidden=false;
 $('hist').addEventListener('click',e=>{const b=e.target.closest('[data-h]');if(!b)return;const id=b.closest('.hi').dataset.id;const m=hist.find(x=>x.id===id);if(!m)return;
-  if(b.dataset.h==='open'){const r=running();const go=()=>{undo.push(JSON.stringify({M,cur}));if(r>=0){stopAt(r);M.upd=Date.now();dirty=true;save()}M=JSON.parse(JSON.stringify(m));cur=firstOpen();try{localStorage.setItem(KEY,JSON.stringify(M))}catch(x){}render();window.scrollTo({top:0});status('Reunião de '+br(M.date)+' aberta.')};
+  if(b.dataset.h==='open'){const r=running();const go=()=>{undo.push(JSON.stringify({M,cur}));if(r>=0){stopAt(r);M.upd=Date.now();dirty=true;save()}M=JSON.parse(JSON.stringify(m));cur=firstOpen();try{localStorage.setItem(KEY,JSON.stringify(M))}catch(x){}render();autoWeek();window.scrollTo({top:0});status('Reunião de '+br(M.date)+' aberta.')};
     if(r>=0)confirm2(b,'Parar a atual e abrir?',go);else go()}
   if(b.dataset.h==='del')confirm2(b,'Confirmar exclusão',async()=>{try{await db.doc('reunioes/'+id).delete();status('Reunião de '+br(m.date)+' excluída.')}catch(x){status('Não consegui excluir.')}})});
 addEventListener('keydown',e=>{if(e.target.closest&&e.target.closest('input,textarea,select'))return;
@@ -497,7 +526,8 @@ addEventListener('keydown',e=>{if(e.target.closest&&e.target.closest('input,text
 /* ---------- instalar como aplicativo ---------- */
 if(!window.claude&&location.protocol==='https:'){
   const IK='cronometroReuniao.instalado';
-  const standalone=matchMedia('(display-mode: standalone)').matches||matchMedia('(display-mode: fullscreen)').matches||navigator.standalone===true;
+  // Fora de uma guia comum do navegador (aberto pelo ícone) = app instalado
+  const standalone=!matchMedia('(display-mode: browser)').matches||navigator.standalone===true||document.referrer.startsWith('android-app://');
   const mark=()=>{try{localStorage.setItem(IK,'1')}catch(x){}};
   let installed=standalone;try{installed=installed||localStorage.getItem(IK)==='1'}catch(x){}
   if(standalone)mark();
@@ -523,7 +553,7 @@ function start(d){
   if(!m){try{m=JSON.parse(localStorage.getItem(KEY)||'null')}catch(e){}}
   M=m&&Array.isArray(m.parts)&&m.parts.length?m:template();
   cur=d&&Number.isInteger(d.cur)&&d.cur<M.parts.length?d.cur:firstOpen();
-  render();if(running()>=0)wake(true);
+  render();if(running()>=0)wake(true);loadProg();
   window.claude?.hot?.snapshot?.(()=>({M,cur}));
   connect();
 }
