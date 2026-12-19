@@ -291,32 +291,57 @@ function loadPDF(){
 }
 async function makePDF(){
   const J=await loadPDF();const d=new J({unit:'mm',format:'a4'});
-  const W=210,X=18,R=W-X;let y=24;
-  const need=h=>{if(y+h>282){d.addPage();y=24}};
-  d.setFont('helvetica','bold');d.setFontSize(13);
-  const t='CONGREGAÇÃO '+String(M.cong||'').toUpperCase(),tw=d.getTextWidth(t);
-  d.text(t,W/2,y,{align:'center'});d.setLineWidth(.4);d.line(W/2-tw/2,y+1.2,W/2+tw/2,y+1.2);y+=10;
-  d.setFontSize(11);d.text('DATA:  '+br(M.date),W/2,y,{align:'center'});y+=10;
-  const box=s=>{need(18);d.setLineWidth(.3);d.rect(X,y-5,R-X,7.5);d.setFontSize(11);d.text(s,X+14,y);y+=13};
-  const item=(label,ms,x)=>{const a=label+':   ',b=fmt(ms)+'   MINUTOS';d.text(a,x,y);d.text(b,x+d.getTextWidth(a),y)};
-  let sec='';
-  M.parts.forEach((p,i)=>{
-    if(p.sec!==sec){sec=p.sec;box(SEC[sec].toUpperCase())}
-    const lab=String(p.label).toUpperCase(),nx=M.parts[i+1];
-    d.setFontSize(10.5);
-    if(p.sub&&p.sec==='M')return;
-    need(10);
-    item(lab,el(p),X);
-    if(p.sec==='M'&&nx&&nx.sub){item(String(nx.label).toUpperCase(),el(nx),Math.max(122,X+d.getTextWidth(lab+':   00:00   MINUTOS')+10))}
-    const tight=nx&&nx.sub&&nx.sec!=='M';
-    y+=tight?6:10;
-    if(p.joias){need(10);d.text('COMENTÁRIOS:   '+(+M.coments||0),X,y);y+=10}
+  const W=210,X=16,R=W-X,CW=R-X;let y=20;
+  const C={T:[61,123,138],M:[193,134,38],V:[150,21,38]},INK=[28,28,30],GR=[118,118,122],LN=[218,218,222],RED=[190,30,30];
+  const tc=c=>d.setTextColor(c[0],c[1],c[2]),fc=c=>d.setFillColor(c[0],c[1],c[2]),dc=c=>d.setDrawColor(c[0],c[1],c[2]);
+  const F=(w,s)=>{d.setFont('helvetica',w);d.setFontSize(s)};
+  const need=h=>{if(y+h>284){d.addPage();y=20}};
+  const MES=['JANEIRO','FEVEREIRO','MARÇO','ABRIL','MAIO','JUNHO','JULHO','AGOSTO','SETEMBRO','OUTUBRO','NOVEMBRO','DEZEMBRO'];
+  const DIA=['DOMINGO','SEGUNDA-FEIRA','TERÇA-FEIRA','QUARTA-FEIRA','QUINTA-FEIRA','SEXTA-FEIRA','SÁBADO'];
+  const dm=/^(\d{4})-(\d\d)-(\d\d)$/.exec(M.date||'');
+  const longDate=dm?(()=>{const dt=new Date(+dm[1],+dm[2]-1,+dm[3]);return DIA[dt.getDay()]+', '+(+dm[3])+' DE '+MES[+dm[2]-1]+' DE '+dm[1]})():br(M.date);
+  const total=M.parts.reduce((a,p)=>a+el(p),0);
+
+  /* cabeçalho */
+  F('bold',8.5);tc(GR);d.text('VIDA E MINISTÉRIO CRISTÃO  ·  TEMPOS DA REUNIÃO',X,y);
+  y+=8;F('bold',17);tc(INK);d.text(longDate,X,y);
+  y+=6.5;F('bold',11);tc(C.T);d.text('CONGREGAÇÃO '+String(M.cong||'').toUpperCase(),X,y);
+  y+=4.5;d.setLineWidth(.7);dc(INK);d.line(X,y,R,y);y+=9;
+
+  const strip=s=>String(s).replace(/^\s*\d{1,2}\s*[.)]\s*/,'');
+  const numOf=s=>{const m=/^\s*(\d{1,2})\s*[.)]/.exec(String(s));return m?+m[1]:null};
+  const fit=(s,w)=>{let t=String(s);if(d.getTextWidth(t)<=w)return t;while(t.length>3&&d.getTextWidth(t+'…')>w)t=t.slice(0,-1);return t+'…'};
+  const timeCol=(p,c,big)=>{const ms=el(p),al=p.alvo*60000,over=al>0&&ms>al;
+    F('bold',big?13:11);tc(c);d.text(fmt(ms),R,y,{align:'right'});
+    F(over?'bold':'normal',8.5);tc(over?RED:GR);d.text(over?'previsto '+p.alvo+' min · +'+fmtS(ms-al):'previsto '+p.alvo+' min',R-(big?19:16),y,{align:'right'})};
+  const plain=p=>{need(10);F('bold',10.5);tc(INK);d.text(fit(p.label,CW-70),X,y);timeCol(p,INK,true);y+=9};
+  let first=true,cnt=0;
+  const band=s=>{need(26);if(!first)y+=3;fc(C[s]);d.rect(X,y-5.6,CW,8.4,'F');F('bold',11);d.setTextColor(255,255,255);d.text(SEC[s].toUpperCase(),X+4,y);y+=11;first=true};
+  const main=(p,c)=>{need(16);
+    if(!first){d.setLineWidth(.2);dc(LN);d.line(X,y-5.8,R,y-5.8)}first=false;
+    const n=numOf(p.label)??cnt+1;cnt=Math.max(cnt,n);
+    fc(c);d.circle(X+3.3,y-1.3,3.3,'F');F('bold',9);d.setTextColor(255,255,255);d.text(String(n),X+3.3,y-.1,{align:'center'});
+    F('bold',11);tc(INK);const lab=fit(strip(p.label),CW-78);d.text(lab,X+9.5,y);
+    if(p.joias){const lw=d.getTextWidth(lab);const ct=(+M.coments||0)+((+M.coments||0)===1?' comentário':' comentários');F('bold',8.5);const cw=d.getTextWidth(ct)+5;
+      const cx=X+9.5+lw+3;if(cx+cw<R-50){dc(c);d.setLineWidth(.35);d.roundedRect(cx,y-4,cw,5.6,2.6,2.6,'S');tc(c);d.text(ct,cx+2.5,y-.1)}}
+    timeCol(p,c,true);y+=9.5};
+  const sub=(p,c)=>{need(8);y-=2.5;F('normal',10);tc(GR);d.text(p.label,X+9.5,y);timeCol(p,c,false);y+=8};
+
+  const parts=M.parts;let sec='';
+  parts.forEach((p,i)=>{
+    const ini=i===0&&!p.sub&&/inicia/i.test(norm2(p.label)),fin=p.fim;
+    if(ini){plain(p);y+=1;return}
+    if(p.sec!==sec&&!fin){sec=p.sec;band(sec)}
+    if(fin){y+=1;d.setLineWidth(.2);dc(LN);d.line(X,y-5.8,R,y-5.8);plain(p);return}
+    if(p.sub)sub(p,C[p.sec]);else main(p,C[p.sec]);
   });
-  y+=2;need(24);d.setFontSize(10.5);
-  if(M.inicio){d.text('INÍCIO DA REUNIÃO:   '+M.inicio,X,y);y+=8}
-  if(M.termino){d.text('TÉRMINO DA REUNIÃO:   '+M.termino,X,y);y+=8}
-  d.setFont('helvetica','normal');d.setFontSize(9);d.setTextColor(110);
-  d.text('Soma das partes: '+fmt(M.parts.reduce((a,p)=>a+el(p),0)),X,y+4);
+
+  /* resumo */
+  y+=4;need(28);fc([244,244,246]);d.roundedRect(X,y,CW,22,2.5,2.5,'F');
+  const a=x=>{const m=/^(\d\d):(\d\d)/.exec(x||'');return m?+m[1]*60+ +m[2]:null},ia=a(M.inicio),ta=a(M.termino);
+  const cells=[['INÍCIO',M.inicio||'—'],['TÉRMINO DA REUNIÃO',M.termino||'—'],['DURAÇÃO',ia!=null&&ta!=null&&ta>=ia?Math.floor((ta-ia)/60)+'h'+pad((ta-ia)%60):'—'],['SOMA DAS PARTES',fmt(total)]];
+  const cwid=CW/cells.length;
+  cells.forEach(([k,v],i)=>{const cx=X+6+i*cwid;F('bold',7.5);tc(GR);d.text(k,cx,y+8);F('bold',15);tc(i===1?C.V:INK);d.text(v,cx,y+16)});
   return d.output('blob');
 }
 $('pdf').addEventListener('click',async()=>{
