@@ -515,10 +515,10 @@ $('list').addEventListener('change',e=>{const row=e.target.closest('.row');if(!r
   if(e.target.id==='a-'+p.id){const v=Math.max(0,Math.min(120,Math.round(+e.target.value)||0));mutate(()=>{p.alvo=v})}});
 $('list').addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.matches('.lb,.al input,#cnt'))e.target.blur()});
 $('cg').addEventListener('change',e=>mutate(()=>{M.cong=e.target.value.trim()}));
-$('dt').addEventListener('change',e=>{mutate(()=>{M.date=e.target.value||today();if(!M.parts.some(p=>p.ms||p.t0))delete M.semana});autoWeek()});
+$('dt').addEventListener('change',e=>{keepDay=today();mutate(()=>{M.date=e.target.value||today();if(!M.parts.some(p=>p.ms||p.t0))delete M.semana});autoWeek()});
 $('fim').addEventListener('change',e=>mutate(()=>{M.termino=e.target.value}));
 $('un').addEventListener('click',()=>ask('Desfazer?','A última alteração será desfeita. Tem certeza?',()=>{const s=undo.pop();if(!s)return;const o=JSON.parse(s);M=o.M;cur=o.cur;M.upd=Date.now();persist();render();status('Desfeito.')}));
-$('nv').addEventListener('click',()=>{const go=()=>{undo.push(JSON.stringify({M,cur}));const r=running();if(r>=0){stopAt(r);M.upd=Date.now();dirty=true}if(M.upd)save();M=template(M.cong);cur=0;try{localStorage.setItem(KEY,JSON.stringify(M))}catch(x){}render();status('Nova reunião pronta. Ela é salva quando você iniciar a primeira parte.');autoWeek()};
+$('nv').addEventListener('click',()=>{const go=()=>{undo.push(JSON.stringify({M,cur}));const r=running();if(r>=0){stopAt(r);M.upd=Date.now();dirty=true}if(M.upd)save();M=template(M.cong);keepDay='';cur=0;try{localStorage.setItem(KEY,JSON.stringify(M))}catch(x){}render();status('Nova reunião pronta. Ela é salva quando você iniciar a primeira parte.');autoWeek()};
   ask('Começar uma nova reunião?',(running()>=0?'Há uma parte sendo cronometrada e ela será parada. ':'')+'A reunião atual continua em Reuniões salvas. Tem certeza?',go)});
 $('cp').addEventListener('click',()=>ask('Copiar o relatório?','O texto com os tempos será copiado. Tem certeza?',async()=>{const t=report();try{await navigator.clipboard.writeText(t);status('Relatório copiado.')}catch(x){$('rep').open=true;status('Não consegui copiar direto; selecione o texto do relatório abaixo.')}}));
 const local=!window.claude;
@@ -530,7 +530,7 @@ async function saveFile(name,data){
 $('dl').addEventListener('click',()=>ask('Baixar a planilha?','O arquivo .csv desta reunião será baixado. Tem certeza?',async()=>{try{if(await saveFile('reuniao-'+(M.date||today())+'.csv',csv()))status('Planilha enviada para download.')}catch(x){status(x&&x.code==='declined'?'Download cancelado.':'O download não foi concluído.')}}));
 if(local)$('dl').hidden=false;
 $('hist').addEventListener('click',e=>{const b=e.target.closest('[data-h]');if(!b)return;const id=b.closest('.hi').dataset.id;const m=hist.find(x=>x.id===id);if(!m)return;
-  if(b.dataset.h==='open'){const r=running();const go=()=>{undo.push(JSON.stringify({M,cur}));if(r>=0){stopAt(r);M.upd=Date.now();dirty=true;save()}M=JSON.parse(JSON.stringify(m));cur=firstOpen();try{localStorage.setItem(KEY,JSON.stringify(M))}catch(x){}render();autoWeek();window.scrollTo({top:0});status('Reunião de '+br(M.date)+' aberta.')};
+  if(b.dataset.h==='open'){const r=running();const go=()=>{undo.push(JSON.stringify({M,cur}));if(r>=0){stopAt(r);M.upd=Date.now();dirty=true;save()}M=JSON.parse(JSON.stringify(m));keepDay=today();cur=firstOpen();try{localStorage.setItem(KEY,JSON.stringify(M))}catch(x){}render();autoWeek();window.scrollTo({top:0});status('Reunião de '+br(M.date)+' aberta.')};
     ask('Abrir a reunião de '+br(m.date)+'?',(r>=0?'Há uma parte sendo cronometrada e ela será parada. ':'')+'Ela vai aparecer no lugar da atual. Tem certeza?',go)}
   if(b.dataset.h==='del')ask('Excluir a reunião de '+br(m.date)+'?','Ela será apagada das reuniões salvas e não dá para recuperar. Tem certeza?',async()=>{try{await db.doc('reunioes/'+id).delete();status('Reunião de '+br(m.date)+' excluída.')}catch(x){status('Não consegui excluir.')}})});
 addEventListener('keydown',e=>{if($('ask').open)return;if(e.target.closest&&e.target.closest('input,textarea,select'))return;
@@ -567,12 +567,38 @@ if(!window.claude&&location.protocol==='https:'){
   }
 }
 
+/* ---------- data sempre no dia de hoje ---------- */
+// Reunião já cronometrada em outro dia mantém a data dela, vai para Reuniões salvas e começa uma nova hoje.
+let keepDay='',histOk=false,flushing=false,pend=[];
+const PK='cronometroReuniao.pendentes';
+const hasMarks=()=>M.parts.some(p=>p.ms||p.t0)||+M.coments>0||!!M.termino;
+const monday=s=>{const m=/^(\d{4})-(\d\d)-(\d\d)$/.exec(s||'');if(!m)return '';const d=new Date(+m[1],+m[2]-1,+m[3]);d.setDate(d.getDate()-(d.getDay()+6)%7);return d.toDateString()};
+const storePend=()=>{try{pend.length?localStorage.setItem(PK,JSON.stringify(pend)):localStorage.removeItem(PK)}catch(e){}};
+async function flushPend(){
+  if(!db||!histOk||flushing)return;flushing=true;
+  try{while(pend.length){const o=pend[0],h=hist.find(x=>x.id===o.id);
+    if(!h||(h.upd||0)<(o.upd||0))await db.doc('reunioes/'+o.id).set(o);
+    pend.shift();storePend()}}catch(e){}
+  flushing=false;
+}
+function useToday(){
+  const t=today();if(M.date===t||keepDay===t||running()>=0)return false;
+  if(hasMarks()){pend.push(JSON.parse(JSON.stringify(M)));storePend();dirty=false;M=template(M.cong);flushPend()}
+  else if(monday(M.date)!==monday(t)){const n=template(M.cong);n.id=M.id;n.upd=M.upd;M=n}
+  else M.date=t;
+  cur=firstOpen();try{localStorage.setItem(KEY,JSON.stringify(M))}catch(e){}
+  return true;
+}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&M&&!$('ask').open&&useToday()){render();if(window.claude)autoWeek();else loadProg()}});
+
 /* ---------- boot ---------- */
 function start(d){
   let m=d&&d.M;
   if(!m){try{m=JSON.parse(localStorage.getItem(KEY)||'null')}catch(e){}}
   M=m&&Array.isArray(m.parts)&&m.parts.length?m:template();
   cur=d&&Number.isInteger(d.cur)&&d.cur<M.parts.length?d.cur:firstOpen();
+  try{const x=JSON.parse(localStorage.getItem(PK)||'[]');if(Array.isArray(x))pend=x}catch(e){}
+  if(!(d&&d.M))useToday();
   render();if(running()>=0)wake(true);loadProg();
   window.claude?.hot?.snapshot?.(()=>({M,cur}));
   connect();
@@ -592,7 +618,7 @@ async function connect(){
   }
   if(!db){$('hs').textContent='O histórico não está disponível aqui; os tempos ficam guardados só neste aparelho.';return}
   const t=setTimeout(()=>{$('hs').textContent='O histórico está demorando para carregar…'},10000);
-  try{db.collection('reunioes').onSnapshot(s=>{clearTimeout(t);hist=s.docs.map(x=>x.data());renderHist()},err=>{clearTimeout(t);$('hs').textContent='Não consegui ler o histórico agora.'})}
+  try{db.collection('reunioes').onSnapshot(s=>{clearTimeout(t);hist=s.docs.map(x=>x.data());histOk=true;renderHist();flushPend()},err=>{clearTimeout(t);$('hs').textContent='Não consegui ler o histórico agora.'})}
   catch(e){clearTimeout(t);$('hs').textContent='Não consegui ler o histórico agora.'}
   if(M.upd){dirty=true;save()}
 }
