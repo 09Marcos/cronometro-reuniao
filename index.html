@@ -95,6 +95,12 @@ label{display:flex;flex-direction:column;font-size:13px;color:var(--mut);gap:2px
 .prog .acts{margin-top:8px}
 .hint{font-size:14px;color:var(--mut);margin:4px 0 8px}
 .end{margin:16px 0 0;padding:12px 14px;border-radius:10px;background:var(--V);color:#fff;font-weight:600}
+.ask{border:0;border-radius:16px;padding:22px;width:min(380px,calc(100vw - 32px));background:var(--bg);color:var(--ink);box-shadow:0 12px 40px rgba(0,0,0,.35)}
+.ask::backdrop{background:rgba(0,0,0,.6)}
+.ask p{margin:0 0 18px;font-size:17px;line-height:1.45}
+.ask b{display:block;font:700 21px/1.2 Archivo,system-ui,sans-serif;margin-bottom:6px}
+.ask div{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.ask .btn{min-height:52px;font-size:17px}
 #st{font-size:14px;color:var(--mut);margin:8px 0 0;min-height:21px}
 details{margin-top:14px}
 summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:center}
@@ -175,6 +181,8 @@ h2{font:700 24px/1.1 Archivo,system-ui,sans-serif;margin:36px 0 4px}
   <div class="hl" id="hist"></div>
   <p class="note">Atalhos: barra de espaço inicia ou para a parte atual; N para e já inicia a próxima. Toque no tempo de uma parte para corrigir à mão (ex.: 7:44).</p>
 </main>
+
+<dialog class="ask" id="ask" aria-labelledby="askt"><p><b id="askt"></b><span id="askm"></span></p><div><button class="btn" id="askn" type="button">Não</button><button class="btn pri" id="asks" type="button">Sim</button></div></dialog>
 
 <script>
 {
@@ -393,6 +401,12 @@ function renderHist(){
 }
 
 /* ---------- events ---------- */
+// Janela "Tem certeza?" com Sim e Não
+let askFn=null;
+function ask(title,msg,fn){$('askt').textContent=title;$('askm').textContent=msg;askFn=fn;if(!$('ask').open)$('ask').showModal();$('askn').focus()}
+$('asks').addEventListener('click',()=>{const f=askFn;askFn=null;$('ask').close();if(f)f()});
+$('askn').addEventListener('click',()=>$('ask').close());
+$('ask').addEventListener('close',()=>{askFn=null});
 const armed=new WeakMap();
 function confirm2(btn,label,fn){const a=armed.get(btn);
   if(a){armed.delete(btn);clearTimeout(a.t);btn.textContent=a.old;btn.classList.remove('arm');fn();return}
@@ -472,7 +486,7 @@ $('pre').addEventListener('click',e=>{const s=weekFor(M.date);if(!s)return;
 $('go').addEventListener('click',toggleMain);
 $('rz').addEventListener('click',e=>{const p=M.parts[cur];if(!p||(!p.ms&&!p.t0)){status('Esta parte já está em 00:00.');return}
   confirm2(e.target,'Toque de novo para zerar',()=>{mutate(()=>{if(p.t0)wake(false);p.ms=0;p.t0=null;if(p.fim)M.termino=''});status('"'+p.label+'" zerada. Use Desfazer se foi sem querer.')})});
-$('zr').addEventListener('click',e=>confirm2(e.target,'Toque de novo para zerar tudo',()=>{
+$('zr').addEventListener('click',()=>ask('Zerar a reunião?','Todos os tempos, os comentários e o término desta reunião serão apagados. Tem certeza?',()=>{
   mutate(()=>{M.parts.forEach(p=>{p.ms=0;p.t0=null});M.coments=0;M.inicio='';M.termino='';cur=0});wake(false);
   status('Todos os tempos foram zerados. Use Desfazer se foi sem querer.')}));
 $('nx').addEventListener('click',nextMain);
@@ -503,23 +517,23 @@ $('list').addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.matches('.
 $('cg').addEventListener('change',e=>mutate(()=>{M.cong=e.target.value.trim()}));
 $('dt').addEventListener('change',e=>{mutate(()=>{M.date=e.target.value||today();if(!M.parts.some(p=>p.ms||p.t0))delete M.semana});autoWeek()});
 $('fim').addEventListener('change',e=>mutate(()=>{M.termino=e.target.value}));
-$('un').addEventListener('click',()=>{const s=undo.pop();if(!s)return;const o=JSON.parse(s);M=o.M;cur=o.cur;M.upd=Date.now();persist();render();status('Desfeito.')});
-$('nv').addEventListener('click',e=>{const go=()=>{undo.push(JSON.stringify({M,cur}));const r=running();if(r>=0)stopAt(r);if(M.upd)save();M=template(M.cong);cur=0;try{localStorage.setItem(KEY,JSON.stringify(M))}catch(x){}render();status('Nova reunião pronta. Ela é salva quando você iniciar a primeira parte.');autoWeek()};
-  if(running()>=0)confirm2(e.target,'Há uma parte rodando. Tocar de novo?',go);else go()});
-$('cp').addEventListener('click',async()=>{const t=report();try{await navigator.clipboard.writeText(t);status('Relatório copiado.')}catch(x){$('rep').open=true;status('Não consegui copiar direto; selecione o texto do relatório abaixo.')}});
+$('un').addEventListener('click',()=>ask('Desfazer?','A última alteração será desfeita. Tem certeza?',()=>{const s=undo.pop();if(!s)return;const o=JSON.parse(s);M=o.M;cur=o.cur;M.upd=Date.now();persist();render();status('Desfeito.')}));
+$('nv').addEventListener('click',()=>{const go=()=>{undo.push(JSON.stringify({M,cur}));const r=running();if(r>=0){stopAt(r);M.upd=Date.now();dirty=true}if(M.upd)save();M=template(M.cong);cur=0;try{localStorage.setItem(KEY,JSON.stringify(M))}catch(x){}render();status('Nova reunião pronta. Ela é salva quando você iniciar a primeira parte.');autoWeek()};
+  ask('Começar uma nova reunião?',(running()>=0?'Há uma parte sendo cronometrada e ela será parada. ':'')+'A reunião atual continua em Reuniões salvas. Tem certeza?',go)});
+$('cp').addEventListener('click',()=>ask('Copiar o relatório?','O texto com os tempos será copiado. Tem certeza?',async()=>{const t=report();try{await navigator.clipboard.writeText(t);status('Relatório copiado.')}catch(x){$('rep').open=true;status('Não consegui copiar direto; selecione o texto do relatório abaixo.')}}));
 const local=!window.claude;
 async function saveFile(name,data){
   if(dls){await dls.save({filename:name,data});return true}
   if(local){const u=URL.createObjectURL(data instanceof Blob?data:new Blob([data],{type:'text/csv;charset=utf-8'}));const a=document.createElement('a');a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),5000);return true}
   status('O download não está disponível nesta tela. Abra o app pelo link no claude.ai ou pelo arquivo baixado do GitHub.');return false;
 }
-$('dl').addEventListener('click',async()=>{try{if(await saveFile('reuniao-'+(M.date||today())+'.csv',csv()))status('Planilha enviada para download.')}catch(x){status(x&&x.code==='declined'?'Download cancelado.':'O download não foi concluído.')}});
+$('dl').addEventListener('click',()=>ask('Baixar a planilha?','O arquivo .csv desta reunião será baixado. Tem certeza?',async()=>{try{if(await saveFile('reuniao-'+(M.date||today())+'.csv',csv()))status('Planilha enviada para download.')}catch(x){status(x&&x.code==='declined'?'Download cancelado.':'O download não foi concluído.')}}));
 if(local)$('dl').hidden=false;
 $('hist').addEventListener('click',e=>{const b=e.target.closest('[data-h]');if(!b)return;const id=b.closest('.hi').dataset.id;const m=hist.find(x=>x.id===id);if(!m)return;
   if(b.dataset.h==='open'){const r=running();const go=()=>{undo.push(JSON.stringify({M,cur}));if(r>=0){stopAt(r);M.upd=Date.now();dirty=true;save()}M=JSON.parse(JSON.stringify(m));cur=firstOpen();try{localStorage.setItem(KEY,JSON.stringify(M))}catch(x){}render();autoWeek();window.scrollTo({top:0});status('Reunião de '+br(M.date)+' aberta.')};
-    if(r>=0)confirm2(b,'Parar a atual e abrir?',go);else go()}
-  if(b.dataset.h==='del')confirm2(b,'Confirmar exclusão',async()=>{try{await db.doc('reunioes/'+id).delete();status('Reunião de '+br(m.date)+' excluída.')}catch(x){status('Não consegui excluir.')}})});
-addEventListener('keydown',e=>{if(e.target.closest&&e.target.closest('input,textarea,select'))return;
+    ask('Abrir a reunião de '+br(m.date)+'?',(r>=0?'Há uma parte sendo cronometrada e ela será parada. ':'')+'Ela vai aparecer no lugar da atual. Tem certeza?',go)}
+  if(b.dataset.h==='del')ask('Excluir a reunião de '+br(m.date)+'?','Ela será apagada das reuniões salvas e não dá para recuperar. Tem certeza?',async()=>{try{await db.doc('reunioes/'+id).delete();status('Reunião de '+br(m.date)+' excluída.')}catch(x){status('Não consegui excluir.')}})});
+addEventListener('keydown',e=>{if($('ask').open)return;if(e.target.closest&&e.target.closest('input,textarea,select'))return;
   if(e.key===' '){if(e.target.tagName==='BUTTON')return;e.preventDefault();toggleMain()}
   if((e.key==='n'||e.key==='N')&&!e.ctrlKey&&!e.metaKey){e.preventDefault();nextMain()}});
 
