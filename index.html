@@ -258,9 +258,8 @@ function renderHero(){
   document.documentElement.style.setProperty('--c',HEX[p.sec]);
   $('hsec').textContent=SEC[p.sec];$('hnm').textContent=p.label;
   $('hbig').textContent=fmt(ms);$('hbig').classList.toggle('over',over);
-  if(!ms){$('hlab').textContent='previsto';$('hinf').textContent=p.alvo+' min'}
-  else if(over){$('hlab').textContent='acima do previsto';$('hinf').textContent='+'+fmtS(ms-al)}
-  else{$('hlab').textContent='faltam';$('hinf').textContent=fmtS(al-ms)}
+  if(over){$('hlab').textContent='acima do previsto';$('hinf').textContent='+'+fmtS(ms-al)}
+  else{$('hlab').textContent='previsto';$('hinf').textContent=p.alvo+' min'}
   $('hpr').style.width=(al?Math.min(100,ms/al*100):0)+'%';$('hbar').classList.toggle('over',over);
   const run=!!p.t0,anyRun=running()>=0;
   $('go').querySelector('svg').innerHTML=run?'<rect x="5.5" y="5.5" width="13" height="13" rx="2"/>':'<path d="M7 4.5v15l12.5-7.5z"/>';
