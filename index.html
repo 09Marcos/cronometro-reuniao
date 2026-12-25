@@ -179,7 +179,7 @@ h2{font:700 24px/1.1 Archivo,system-ui,sans-serif;margin:36px 0 4px}
   <h2>Reuniões salvas</h2>
   <p id="hs">Carregando histórico…</p>
   <div class="hl" id="hist"></div>
-  <p class="note">Atalhos: barra de espaço inicia ou para a parte atual; N para e já inicia a próxima. Toque no tempo de uma parte para corrigir à mão (ex.: 7:44).</p>
+  <p class="note">Atalhos: barra de espaço inicia ou para a parte atual; N para e já inicia a próxima. Toque no tempo de uma parte para corrigir à mão, digitando só os números (744 vira 07:44).</p>
 </main>
 
 <dialog class="ask" id="ask" aria-labelledby="askt"><p><b id="askt"></b><span id="askm"></span></p><div><button class="btn" id="askn" type="button">Não</button><button class="btn pri" id="asks" type="button">Sim</button></div></dialog>
@@ -502,9 +502,11 @@ $('list').addEventListener('click',e=>{
   if(a==='tog'){if(p.t0)mutate(()=>{stopAt(i);cur=Math.min(i+1,M.parts.length-1)});else mutate(()=>startAt(i));return}
   if(a==='c+'||a==='c-'){mutate(()=>{M.coments=Math.max(0,(+M.coments||0)+(a==='c+'?1:-1))});return}
   if(a==='del'){confirm2(e.target,'confirmar',()=>mutate(()=>{const n=M.parts[i+1]&&M.parts[i+1].sub?2:1;M.parts.splice(i,n);cur=Math.min(cur,M.parts.length-1)}));return}
-  if(a==='edit'){const b=e.target.closest('.tm');const inp=document.createElement('input');inp.className='tmi';inp.id=b.id;inp.value=fmtS(el(p));inp.inputMode='numeric';inp.setAttribute('aria-label','Tempo, minutos:segundos');
+  if(a==='edit'){const b=e.target.closest('.tm');const inp=document.createElement('input');inp.className='tmi';inp.id=b.id;inp.value=fmt(el(p));const ini=inp.value;inp.inputMode='numeric';inp.autocomplete='off';inp.setAttribute('aria-label','Tempo, minutos:segundos');
     b.replaceWith(inp);inp.focus();inp.select();let done=false;
-    const fin=ok=>{if(done)return;done=true;const v=parse(inp.value);if(ok&&v!=null&&v!==el(p))mutate(()=>{p.ms=v;if(p.t0)p.t0=Date.now()});else{if(ok&&v==null)status('Use minutos:segundos, por exemplo 7:44.');render()}};
+    // Os dois-pontos ficam fixos: os números entram pela direita (744 vira 07:44)
+    inp.addEventListener('input',()=>{const d=inp.value.replace(/\D/g,'').replace(/^0+/,'').slice(0,5).padStart(4,'0');inp.value=d.slice(0,-2)+':'+d.slice(-2);inp.setSelectionRange(inp.value.length,inp.value.length)});
+    const fin=ok=>{if(done)return;done=true;if(inp.value===ini)ok=false;const v=parse(inp.value);if(ok&&v!=null&&v!==el(p))mutate(()=>{p.ms=v;if(p.t0)p.t0=Date.now()});else{if(ok&&v==null)status('Os segundos vão só até 59. Digite de novo, por exemplo 744 para 07:44.');render()}};
     inp.addEventListener('keydown',k=>{if(k.key==='Enter')fin(true);if(k.key==='Escape')fin(false)});inp.addEventListener('blur',()=>fin(true));setCur(i);return}
   if(i!==cur)setCur(i);
 });
